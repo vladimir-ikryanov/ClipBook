@@ -366,7 +366,7 @@ enum TestSupport {
         appearance: NSAppearance.Name = .aqua
     ) throws -> RenderedViewSnapshot {
         ensureAppKitInitialized()
-        let window = NSWindow(
+        let window = SnapshotWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.borderless],
             backing: .buffered,
@@ -387,7 +387,8 @@ enum TestSupport {
         view.layoutSubtreeIfNeeded()
         container.displayIfNeeded()
 
-        // Render at a fixed 2x so that snapshots do not depend on the display this runs on.
+        // Render at a fixed 2x so that snapshots do not depend on the display this runs on. The
+        // window reports the same scale: see `SnapshotWindow`.
         let bounds = container.bounds
         let bitmap = try makeBitmap(
             pixelsWide: Int(bounds.width) * snapshotScale,
@@ -581,3 +582,13 @@ struct TestSupportTests {
     }
 }
 
+
+/// The window snapshots are rendered in. It reports the scale of the snapshots whatever display
+/// the test runs on. Image views and symbols pick their bitmap for the scale of their window, so
+/// in a plain window on a 1x display they are drawn at 1x and scaled up into the 2x snapshot,
+/// which then matches no snapshot taken on a Retina display.
+private final class SnapshotWindow: NSWindow {
+    override var backingScaleFactor: CGFloat {
+        CGFloat(TestSupport.snapshotScale)
+    }
+}
