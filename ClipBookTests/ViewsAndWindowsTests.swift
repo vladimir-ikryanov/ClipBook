@@ -655,6 +655,44 @@ enum ViewsAndWindowsTests {
             #expect(!shown.contains(token))
         }
 
+        /// A row for every file in one Auto Layout engine took memory with the square of the number
+        /// of files, so an item of a few thousand files froze the app as soon as it was previewed.
+        @Test
+        @MainActor
+        func previewOfThousandsOfFilesBuildsOnlyTheRowsInView() throws {
+            TestSupport.ensureAppKitInitialized()
+            let filePaths = (0..<5_000).map { "/Users/alice/Documents/Archive/folder-\($0 % 17)/report-\($0).pdf" }
+            let controller = ItemPreviewDialogController(
+                item: ClipboardItem.fixture(kind: .file, text: nil, filePaths: filePaths),
+                maximumContentSize: NSSize(width: 800, height: 600),
+                detectsSensitiveContent: true,
+                revealsSensitiveContent: false,
+                loadFormatting: { $0 }
+            )
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
+                styleMask: [.titled],
+                backing: .buffered,
+                defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.contentViewController = controller
+            window.layoutIfNeeded()
+
+            func descendants(of view: NSView) -> [NSView] {
+                view.subviews.flatMap { [$0] + descendants(of: $0) }
+            }
+            let views = descendants(of: controller.view)
+            let fileList = try #require(views.compactMap { $0 as? ItemPreviewFileListView }.first)
+            #expect(fileList.numberOfRows == filePaths.count)
+            #expect(fileList.frame.height > 5_000 * ItemPreviewFileListView.rowContentHeight)
+
+            let rowViews = views.compactMap { $0 as? ItemPreviewFileListRowView }
+            #expect(!rowViews.isEmpty)
+            #expect(rowViews.count < 100)
+            #expect(views.count < 1_000)
+        }
+
         @Test
         @MainActor
         func itemPreviewDialogSavesEditedText() throws {
