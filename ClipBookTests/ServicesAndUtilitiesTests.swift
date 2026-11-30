@@ -80,6 +80,47 @@ enum ServicesAndUtilitiesTests {
             #expect(!service.hasHandler(for: .showHistory))
             #expect(!service.hasHandler(for: .pasteNext))
         }
+
+        /// Taps the left ⌘ twice, 0.1 s per press and between presses, reporting
+        /// the given count of key presses with each of the four modifier changes.
+        private func doubleTapCommand(keyDownCounts: [UInt32?]) -> DoubleTapModifier? {
+            let down = NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.command.rawValue | 0x08)
+            var detector = DoubleTapModifierDetector()
+            var result: DoubleTapModifier?
+            for (index, count) in keyDownCounts.enumerated() {
+                result = detector.handleFlagsChanged(
+                    keyCode: 55,
+                    modifierFlags: index.isMultiple(of: 2) ? down : [],
+                    timestamp: 100 + Double(index) * 0.1,
+                    keyDownCount: count
+                )
+            }
+            return result
+        }
+
+        @Test
+        func doubleTapIsCancelledByAKeyPressedBetweenModifierChanges() {
+            // Without a count, and with one that stands still, two taps are a double tap.
+            #expect(doubleTapCommand(keyDownCounts: [nil, nil, nil, nil]) == .command)
+            #expect(doubleTapCommand(keyDownCounts: [7, 7, 7, 7]) == .command)
+
+            // ⌘A then ⌘V in a password field: only the count shows the A and the V.
+            #expect(doubleTapCommand(keyDownCounts: [7, 8, 8, 9]) == nil)
+            // A key typed between the two taps, or during either one.
+            #expect(doubleTapCommand(keyDownCounts: [7, 7, 8, 8]) == nil)
+            #expect(doubleTapCommand(keyDownCounts: [7, 8, 8, 8]) == nil)
+            #expect(doubleTapCommand(keyDownCounts: [7, 7, 7, 8]) == nil)
+
+            // Keys typed before the first tap do not count against it.
+            var detector = DoubleTapModifierDetector()
+            let down = NSEvent.ModifierFlags(rawValue: NSEvent.ModifierFlags.command.rawValue | 0x08)
+            _ = detector.handleFlagsChanged(keyCode: 55, modifierFlags: down, timestamp: 1, keyDownCount: 3)
+            _ = detector.handleFlagsChanged(keyCode: 55, modifierFlags: [], timestamp: 1.1, keyDownCount: 3)
+            _ = detector.handleFlagsChanged(keyCode: 55, modifierFlags: down, timestamp: 9, keyDownCount: 40)
+            _ = detector.handleFlagsChanged(keyCode: 55, modifierFlags: [], timestamp: 9.1, keyDownCount: 40)
+            _ = detector.handleFlagsChanged(keyCode: 55, modifierFlags: down, timestamp: 9.2, keyDownCount: 40)
+            #expect(detector.handleFlagsChanged(keyCode: 55, modifierFlags: [], timestamp: 9.3, keyDownCount: 40) == .command)
+        }
     }
 
     @Suite

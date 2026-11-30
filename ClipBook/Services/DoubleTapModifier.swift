@@ -118,6 +118,7 @@ struct DoubleTapModifierDetector {
     }
 
     private var state = State.idle
+    private var lastKeyDownCount: UInt32?
 
     /// Feeds a flagsChanged event. Returns the modifier when this event
     /// releases the second tap. Both taps must use the same key, so tapping the
@@ -130,11 +131,23 @@ struct DoubleTapModifierDetector {
         )
     }
 
+    /// `keyDownCount` is the number of keys pressed so far in the login
+    /// session, when the caller cannot see the key presses themselves. A count
+    /// that moved since the previous event means a key was pressed in between,
+    /// which cancels a tap in progress just as `reset()` does.
     mutating func handleFlagsChanged(
         keyCode: UInt16,
         modifierFlags: NSEvent.ModifierFlags,
-        timestamp: TimeInterval
+        timestamp: TimeInterval,
+        keyDownCount: UInt32? = nil
     ) -> DoubleTapModifier? {
+        if let keyDownCount {
+            if keyDownCount != lastKeyDownCount {
+                reset()
+            }
+            lastKeyDownCount = keyDownCount
+        }
+
         guard let modifier = DoubleTapModifier(keyCode: keyCode),
               let side = modifier.sides.first(where: { $0.keyCode == keyCode }) else {
             // Caps Lock, Fn and other keys that report as modifier changes.
@@ -277,12 +290,16 @@ final class DoubleTapModifierMonitor {
         // While a password field or a terminal with Secure Keyboard Entry has
         // focus, macOS hides key presses from other apps but still reports
         // modifier changes, so ⌘A followed by ⌘V would look like a double tap.
-        guard !IsSecureEventInputEnabled() else {
-            detector.reset()
-            return
-        }
-
-        guard detector.handleFlagsChanged(event) == modifier else {
+        // The session's count of key presses keeps moving there and reveals
+        // that a key was pressed between two modifier changes, not which one.
+        let keyDownCount = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
+        let detected = detector.handleFlagsChanged(
+            keyCode: event.keyCode,
+            modifierFlags: event.modifierFlags,
+            timestamp: event.timestamp,
+            keyDownCount: keyDownCount
+        )
+        guard detected == modifier else {
             return
         }
 
