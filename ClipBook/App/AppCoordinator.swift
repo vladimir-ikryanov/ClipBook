@@ -966,19 +966,25 @@ final class AppCoordinator: ObservableObject {
     pasteNextItemID = historyItemsForPasteNext(in: model.filteredHistoryItems).first?.id
   }
 
-  var defaultMultiPasteKey: PasteInterItemAction {
-    PasteInterItemAction(preferenceValue: model.preferences.multiPasteKey)
+  /// The sequences to choose from when several items are pasted at once, in
+  /// the order of the settings.
+  var multiPasteSequences: [PasteInterItemSequence] {
+    model.preferences.multiPasteSequences
   }
 
-  func setDefaultMultiPasteKey(_ action: PasteInterItemAction) {
-    model.preferences.multiPasteKey = action.rawValue
+  var defaultMultiPasteSequence: PasteInterItemSequence {
+    PasteInterItemSequence.resolved(id: model.preferences.multiPasteKey, in: multiPasteSequences)
+  }
+
+  func setDefaultMultiPasteSequence(_ sequence: PasteInterItemSequence) {
+    model.preferences.multiPasteKey = sequence.id
     preferencesStore.save(model.preferences)
   }
 
   func paste(
     _ items: [ClipboardItem],
     variants: [ClipboardItem.ID: PasteVariant],
-    interItemAction: PasteInterItemAction? = nil,
+    interItemSequence: PasteInterItemSequence? = nil,
     deletesAfterPaste: Bool = false
   ) {
     guard allowsUsingHistoryItems() else {
@@ -989,9 +995,9 @@ final class AppCoordinator: ObservableObject {
       return
     }
 
-    // Without an explicit key the items are pasted with the key from the
-    // settings between them, so every way of pasting several items agrees.
-    let interItemAction = interItemAction ?? defaultMultiPasteKey
+    // Without an explicit sequence the items are pasted with the one chosen
+    // in the settings between them, so every way of pasting several items agrees.
+    let interItemSequence = interItemSequence ?? defaultMultiPasteSequence
 
     hideHistoryWindowForPaste()
     // The first item is pasted synchronously so a multi-item paste starts as
@@ -1024,7 +1030,7 @@ final class AppCoordinator: ObservableObject {
 
       do {
         for item in remainingItems {
-          try await pasteService.perform(interItemAction)
+          try await pasteService.perform(interItemSequence)
           try await Task.sleep(for: .milliseconds(160))
           try pasteRecordingHistory(
             item,

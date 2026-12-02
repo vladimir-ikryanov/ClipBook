@@ -24,20 +24,33 @@ private struct DividedVStack: _VariadicView_UnaryViewRoot {
 
 struct SettingsSectionGroup<Content: View>: View {
     let title: String?
+    /// Shown in small print under the title.
+    let description: String?
     let content: Content
 
-    init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
+    init(_ title: String? = nil, description: String? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.description = description
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let title {
-                Text(title)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 11)
+            if title != nil || description != nil {
+                VStack(alignment: .leading, spacing: 3) {
+                    if let title {
+                        Text(title)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                    }
+                    if let description {
+                        Text(description)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 11)
             }
             _VariadicView.Tree(DividedVStack()) {
                 content

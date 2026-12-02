@@ -17,6 +17,8 @@ struct SettingsDetailView: View {
                             GeneralSettingsView(model: model)
                         case .history:
                             HistorySettingsView(model: model)
+                        case .sequences:
+                            SequencesSettingsView(model: model)
                         case .sounds:
                             SoundsSettingsView(model: model)
                         case .tags:

@@ -124,7 +124,7 @@ private struct TagSettingsRow: View {
                 .monospacedDigit()
                 .frame(minWidth: 60, alignment: .trailing)
 
-            TagActionsMenuButton(onEdit: onEdit, onDelete: onDelete)
+            SettingsActionsMenuButton(title: L10n.string("Tag actions"), onEdit: onEdit, onDelete: onDelete)
                 .frame(width: 24, height: 24)
         }
         .padding(.vertical, 9)
@@ -148,88 +148,5 @@ private extension NSColor {
             blue: CGFloat(value & 0xFF) / 255.0,
             alpha: 1.0
         )
-    }
-}
-
-private struct TagActionsMenuButton: NSViewRepresentable {
-    let onEdit: () -> Void
-    let onDelete: () -> Void
-
-    func makeNSView(context: Context) -> NSButton {
-        let button = NSButton()
-        button.isBordered = false
-        button.imagePosition = .imageOnly
-        button.setButtonType(.momentaryChange)
-        button.target = context.coordinator
-        button.action = #selector(Coordinator.showMenu(_:))
-        button.translatesAutoresizingMaskIntoConstraints = false
-        configure(button)
-        return button
-    }
-
-    func updateNSView(_ button: NSButton, context: Context) {
-        context.coordinator.onEdit = onEdit
-        context.coordinator.onDelete = onDelete
-        configure(button)
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onEdit: onEdit, onDelete: onDelete)
-    }
-
-    private func configure(_ button: NSButton) {
-        let configuration = NSImage.SymbolConfiguration(pointSize: 16, weight: .regular)
-        button.image = NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: L10n.string("Tag actions"))?
-            .withSymbolConfiguration(configuration)
-        button.toolTip = L10n.string("Tag actions")
-    }
-
-    final class Coordinator: NSObject {
-        var onEdit: () -> Void
-        var onDelete: () -> Void
-
-        init(onEdit: @escaping () -> Void, onDelete: @escaping () -> Void) {
-            self.onEdit = onEdit
-            self.onDelete = onDelete
-        }
-
-        @objc func showMenu(_ sender: NSButton) {
-            let menu = NSMenu()
-            menu.addItem(NSMenuItem(title: L10n.string("Edit..."), action: #selector(edit), keyEquivalent: ""))
-            menu.addItem(NSMenuItem(title: L10n.string("Delete"), action: #selector(delete), keyEquivalent: ""))
-            menu.items.forEach { $0.target = self }
-            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.maxY), in: sender)
-        }
-
-        @objc private func edit() {
-            onEdit()
-        }
-
-        @objc private func delete() {
-            onDelete()
-        }
-    }
-}
-
-private struct SettingsWindowAccessor: NSViewRepresentable {
-    @Binding var window: NSWindow?
-
-    func makeNSView(context: Context) -> SettingsWindowReportingView {
-        let view = SettingsWindowReportingView()
-        view.onWindowChange = { window = $0 }
-        return view
-    }
-
-    func updateNSView(_ nsView: SettingsWindowReportingView, context: Context) {
-        nsView.onWindowChange = { window = $0 }
-    }
-}
-
-private final class SettingsWindowReportingView: NSView {
-    var onWindowChange: ((NSWindow?) -> Void)?
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        onWindowChange?(window)
     }
 }

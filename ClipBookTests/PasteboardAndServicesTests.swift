@@ -523,6 +523,107 @@ enum PasteboardAndServicesTests {
     }
 
     @Suite
+    struct PasteInterItemSequenceTests {
+        @Test
+        @MainActor
+        func preferencesWithoutSequencesStartWithThePresetsAndKeepTheChosenKey() throws {
+            // Earlier versions stored only the name of the key, which is the ID of its preset.
+            let data = Data(#"{"multiPasteKey":"tab"}"#.utf8)
+            let preferences = try JSONDecoder().decode(AppPreferences.self, from: data)
+
+            #expect(preferences.multiPasteSequences == PasteInterItemSequence.presets)
+            let chosen = PasteInterItemSequence.resolved(id: preferences.multiPasteKey, in: preferences.multiPasteSequences)
+            #expect(chosen.steps == [.key("tab")])
+            #expect(chosen.title == "Tab")
+        }
+
+        @Test
+        @MainActor
+        func customSequencesSurviveSavingAndLoading() throws {
+            var preferences = AppPreferences()
+            let sequence = PasteInterItemSequence(
+                name: "Form row",
+                steps: [.key("tab"), .key("tab"), .text("N/A, "), .key("shift+return")]
+            )
+            preferences.multiPasteSequences = [sequence]
+            preferences.multiPasteKey = sequence.id
+
+            let decoded = try JSONDecoder().decode(AppPreferences.self, from: JSONEncoder().encode(preferences))
+
+            #expect(decoded.multiPasteSequences == [sequence])
+            #expect(decoded.multiPasteKey == sequence.id)
+        }
+
+        @Test
+        @MainActor
+        func deletingEverySequenceIsKept() throws {
+            var preferences = AppPreferences()
+            preferences.multiPasteSequences = []
+
+            let decoded = try JSONDecoder().decode(AppPreferences.self, from: JSONEncoder().encode(preferences))
+
+            #expect(decoded.multiPasteSequences.isEmpty)
+            #expect(PasteInterItemSequence.resolved(id: decoded.multiPasteKey, in: []).steps.isEmpty)
+        }
+
+        @Test
+        @MainActor
+        func aDeletedDefaultFallsBackToTheFirstSequence() {
+            let first = PasteInterItemSequence(steps: [.key("tab")])
+            let second = PasteInterItemSequence(steps: [.text(";")])
+
+            #expect(PasteInterItemSequence.resolved(id: second.id, in: [first, second]) == second)
+            #expect(PasteInterItemSequence.resolved(id: "deleted", in: [first, second]) == first)
+        }
+
+        @Test
+        @MainActor
+        func titlesSpellOutTheStepsUnlessNamed() {
+            #expect(PasteInterItemSequence(steps: []).title == "Nothing")
+            #expect(PasteInterItemSequence(steps: [.key("shift+return")]).title == "Shift+Return")
+            #expect(PasteInterItemSequence(steps: [.key("tab"), .key("tab")]).title == "Tab + Tab")
+            #expect(PasteInterItemSequence(steps: [.key("cmd+shift+a"), .text(", ")]).title == "Shift+Command+A + “, ”")
+            #expect(PasteInterItemSequence(name: "  Next field  ", steps: [.key("tab")]).title == "Next field")
+            #expect(PasteInterItemStep.key("cmd+shift+return").symbol == "⇧⌘↩")
+        }
+
+        @Test
+        @MainActor
+        func keyStepsResolveToTheKeyAndModifiersToPress() throws {
+            let shiftReturn = try #require(PasteInterItemStep.key("shift+return").keyStroke)
+            #expect(shiftReturn.keyCode == 36)
+            #expect(shiftReturn.flags == .maskShift)
+
+            let tab = try #require(PasteInterItemStep.key("tab").keyStroke)
+            #expect(tab.keyCode == 48)
+            #expect(tab.flags.isEmpty)
+
+            let commandOptionDown = try #require(PasteInterItemStep.key("option+cmd+down").keyStroke)
+            #expect(commandOptionDown.keyCode == 125)
+            #expect(commandOptionDown.flags == [.maskAlternate, .maskCommand])
+
+            #expect(PasteInterItemStep.text("tab").keyStroke == nil)
+        }
+
+        @Test
+        @MainActor
+        func longTextIsTypedInKeystrokesOfAtMostTwentyCodeUnits() {
+            #expect(PasteService.keystrokeChunks(of: "") == [])
+            #expect(PasteService.keystrokeChunks(of: ", ") == [", "])
+
+            let text = String(repeating: "abcde", count: 9)
+            let chunks = PasteService.keystrokeChunks(of: text)
+            #expect(chunks.joined() == text)
+            #expect(chunks.map(\.utf16.count) == [20, 20, 5])
+
+            // A family emoji is 11 UTF-16 code units and must not be split apart.
+            let emojiText = String(repeating: "x", count: 15) + "👨‍👩‍👧"
+            let emojiChunks = PasteService.keystrokeChunks(of: emojiText)
+            #expect(emojiChunks == [String(repeating: "x", count: 15), "👨‍👩‍👧"])
+        }
+    }
+
+    @Suite
     struct PasteboardMonitorTests {
         @Test
         @MainActor

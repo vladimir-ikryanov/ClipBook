@@ -45,14 +45,6 @@ struct HistorySettingsView: View {
         }
         .labelsHidden()
       }
-      PickerRow(title: L10n.string("Key between pasted items"), description: L10n.string("Choose the key pressed between items when you paste several items at once.")) {
-        Picker(L10n.string("Key between pasted items"), selection: $model.preferences.multiPasteKey) {
-          ForEach(PasteInterItemAction.allCases) { key in
-            Text(key.title).tag(key.rawValue)
-          }
-        }
-        .labelsHidden()
-      }
     }
     
     SettingsSectionGroup(L10n.string("Copy and merge")) {

@@ -2257,7 +2257,7 @@ final class HistoryContentViewController: NSViewController {
     // shortcut asks which key to press between them for this one paste.
     let selectedItems = model.selectedItems
     if selectedItems.count > 1 {
-      showPasteInterItemActionCommandPalette(for: selectedItems)
+      showPasteInterItemSequenceCommandPalette(for: selectedItems)
       return
     }
 
@@ -3572,20 +3572,20 @@ extension HistoryContentViewController: HistoryToolbarDelegate {
     shortcut: String?,
     section: Int
   ) -> [CommandPaletteCommand] {
-    // The description names the key from the settings, so it is clear what the
-    // paste shortcut is about to do without opening the settings.
-    let key = coordinator.defaultMultiPasteKey
+    // The description names the sequence from the settings, so it is clear
+    // what the paste shortcut is about to do without opening the settings.
+    let sequence = coordinator.defaultMultiPasteSequence
     return pasteCommandPair(
       title: L10n.string("Paste %d Items to %@", items.count, appName),
       pasteAndDeleteTitle: L10n.string("Paste %d Items to %@ & Delete", items.count, appName),
-      description: key == .none ? nil : L10n.string("Presses %@ between items.", key.title),
+      description: sequence.steps.isEmpty ? nil : L10n.string("Inserts %@ between items.", sequence.title),
       shortcut: shortcut,
       image: appIcon,
       section: section,
       items: items,
       variant: nil
     ) { [weak self] in
-      self?.pasteMultipleItems(items, interItemAction: nil)
+      self?.pasteMultipleItems(items, interItemSequence: nil)
     }
   }
 
@@ -3603,7 +3603,7 @@ extension HistoryContentViewController: HistoryToolbarDelegate {
       image: appIcon,
       section: section
     ) { [weak self] in
-      self?.showPasteInterItemActionCommandPalette(for: items)
+      self?.showPasteInterItemSequenceCommandPalette(for: items)
     }
   }
 
@@ -3614,30 +3614,30 @@ extension HistoryContentViewController: HistoryToolbarDelegate {
     appIcon: NSImage,
     section: Int
   ) -> [CommandPaletteCommand] {
-    let defaultKey = coordinator.defaultMultiPasteKey
-    return PasteInterItemAction.allCases.filter { $0 != defaultKey }.map { key in
+    let defaultSequence = coordinator.defaultMultiPasteSequence
+    return coordinator.multiPasteSequences.filter { $0.id != defaultSequence.id }.map { sequence in
       command(
-        title: L10n.string("Paste %d Items with %@ Between", items.count, key.title),
+        title: L10n.string("Paste %d Items with %@ Between", items.count, sequence.title),
         shortcut: nil,
         systemImageName: "arrow.turn.down.left",
         image: appIcon,
         section: section,
         showsOnlyWhenSearching: true
       ) { [weak self] in
-        self?.pasteMultipleItems(items, interItemAction: key)
+        self?.pasteMultipleItems(items, interItemSequence: sequence)
       }
     }
   }
 
-  /// Without a key the items are pasted with the key from the settings.
-  private func pasteMultipleItems(_ items: [ClipboardItem], interItemAction: PasteInterItemAction?) {
+  /// Without a sequence the items are pasted with the one from the settings.
+  private func pasteMultipleItems(_ items: [ClipboardItem], interItemSequence: PasteInterItemSequence?) {
     let variants = Dictionary(uniqueKeysWithValues: items.map { item in
       (item.id, item.kind.selectedShortcutVariant(preferences: model.preferences))
     })
-    coordinator.paste(items, variants: variants, interItemAction: interItemAction)
+    coordinator.paste(items, variants: variants, interItemSequence: interItemSequence)
   }
 
-  private func showPasteInterItemActionCommandPalette(for items: [ClipboardItem]) {
+  private func showPasteInterItemSequenceCommandPalette(for items: [ClipboardItem]) {
     guard allowsUsingItems() else {
       return
     }
@@ -3645,7 +3645,7 @@ extension HistoryContentViewController: HistoryToolbarDelegate {
     closeCommandPalette()
     DispatchQueue.main.async { [weak self] in
       self?.presentCommandPalette(
-        commands: self?.makePasteInterItemActionCommandPaletteCommands(for: items) ?? [],
+        commands: self?.makePasteInterItemSequenceCommandPaletteCommands(for: items) ?? [],
         maximumContentSize: NSSize(width: 360, height: 360),
         searchPlaceholderText: L10n.string("Search for keys..."),
         footerText: L10n.string("↩ Paste    ⌘↩ Paste and Set as Default")
@@ -3653,26 +3653,26 @@ extension HistoryContentViewController: HistoryToolbarDelegate {
     }
   }
 
-  private func makePasteInterItemActionCommandPaletteCommands(for items: [ClipboardItem]) -> [CommandPaletteCommand] {
-    // The key from the settings comes first, so Return right after opening the
-    // palette pastes the usual way.
-    let defaultKey = coordinator.defaultMultiPasteKey
-    let keys = [defaultKey] + PasteInterItemAction.allCases.filter { $0 != defaultKey }
-    return keys.map { key in
+  private func makePasteInterItemSequenceCommandPaletteCommands(for items: [ClipboardItem]) -> [CommandPaletteCommand] {
+    // The sequence from the settings comes first, so Return right after
+    // opening the palette pastes the usual way.
+    let defaultSequence = coordinator.defaultMultiPasteSequence
+    let sequences = [defaultSequence] + coordinator.multiPasteSequences.filter { $0.id != defaultSequence.id }
+    return sequences.map { sequence in
       command(
-        title: key.title,
+        title: sequence.title,
         shortcut: nil,
-        systemImageName: key.systemImageName,
+        systemImageName: sequence.systemImageName,
         showsIcon: true,
-        sectionTitle: L10n.string("Press Between Items"),
+        sectionTitle: L10n.string("Insert Between Items"),
         section: 0,
-        isChecked: key == defaultKey,
+        isChecked: sequence.id == defaultSequence.id,
         alternateAction: { [weak self] in
-          self?.coordinator.setDefaultMultiPasteKey(key)
-          self?.pasteMultipleItems(items, interItemAction: key)
+          self?.coordinator.setDefaultMultiPasteSequence(sequence)
+          self?.pasteMultipleItems(items, interItemSequence: sequence)
         }
       ) { [weak self] in
-        self?.pasteMultipleItems(items, interItemAction: key)
+        self?.pasteMultipleItems(items, interItemSequence: sequence)
       }
     }
   }

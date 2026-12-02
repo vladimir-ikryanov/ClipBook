@@ -185,8 +185,12 @@ struct AppPreferences: Codable, Equatable {
     var copyAndMergeEnabled = false
     var copyToClipboardAfterMerge = true
     var copyAndMergeSeparator = CopyAndMergeSeparatorPreference.newLine.rawValue
-    /// The key pressed between items when several items are pasted at once.
-    var multiPasteKey = PasteInterItemAction.defaultAction.rawValue
+    /// The ID of the sequence of keys and text inserted between items when
+    /// several items are pasted at once. Earlier versions stored the name of a
+    /// key here, which is the ID of the matching preset.
+    var multiPasteKey = PasteInterItemSequence.defaultID
+    /// The sequences to choose from when several items are pasted at once.
+    var multiPasteSequences = PasteInterItemSequence.presets
     var showPreviewForLinks = true
     /// Colors code copied as plain text in the preview by its language.
     var highlightCodeSyntax = true
@@ -365,9 +369,9 @@ struct AppPreferences: Codable, Equatable {
         copyAndMergeSeparator = CopyAndMergeSeparatorPreference(
             preferenceValue: try container.decodeIfPresent(String.self, forKey: .copyAndMergeSeparator) ?? defaults.copyAndMergeSeparator
         ).rawValue
-        multiPasteKey = PasteInterItemAction(
-            preferenceValue: try container.decodeIfPresent(String.self, forKey: .multiPasteKey) ?? defaults.multiPasteKey
-        ).rawValue
+        multiPasteKey = try container.decodeIfPresent(String.self, forKey: .multiPasteKey) ?? defaults.multiPasteKey
+        multiPasteSequences = (try? container.decodeIfPresent([PasteInterItemSequence].self, forKey: .multiPasteSequences))
+            ?? defaults.multiPasteSequences
         showPreviewForLinks = try container.decodeIfPresent(Bool.self, forKey: .showPreviewForLinks) ?? defaults.showPreviewForLinks
         highlightCodeSyntax = try container.decodeIfPresent(Bool.self, forKey: .highlightCodeSyntax) ?? defaults.highlightCodeSyntax
         showCommandNumberShortcut = try container.decodeIfPresent(Bool.self, forKey: .showCommandNumberShortcut) ?? defaults.showCommandNumberShortcut

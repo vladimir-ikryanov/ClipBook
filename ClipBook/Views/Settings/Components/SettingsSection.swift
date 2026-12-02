@@ -7,6 +7,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case tags
     case storage
     case shortcuts
+    case sequences
     case privacy
     case importExport
     case license
@@ -26,6 +27,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: L10n.string("General")
         case .history: L10n.string("History")
+        case .sequences: L10n.string("Sequences")
         case .sounds: L10n.string("Sounds")
         case .tags: L10n.string("Tags")
         case .importExport: L10n.string("Import")
@@ -50,6 +52,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .history: "clock.arrow.circlepath"
+        case .sequences: "text.append"
         case .sounds: "speaker.wave.2"
         case .tags: "circle"
         case .importExport: "square.and.arrow.down"

@@ -123,21 +123,23 @@ final class PasteService {
     }
   }
 
-  func perform(_ action: PasteInterItemAction) async throws {
-    if let text = action.text {
+  /// Presses the keys and types the text of the sequence in order. Each step
+  /// waits a moment first, so the target app has moved to the next field
+  /// before the next key arrives.
+  func perform(_ sequence: PasteInterItemSequence) async throws {
+    for step in sequence.steps where !step.isEmptyText {
       try await Task.sleep(for: .milliseconds(80))
-      sendText(text)
-      return
+      switch step {
+      case .key:
+        if let keyStroke = step.keyStroke {
+          sendKey(keyCode: keyStroke.keyCode, flags: keyStroke.flags)
+        }
+      case .text(let text):
+        sendText(text)
+      }
     }
-
-    guard let keyCode = action.keyCode else {
-      return
-    }
-
-    try await Task.sleep(for: .milliseconds(80))
-    sendKey(keyCode: keyCode, flags: action.flags)
   }
-  
+
   func copy(_ item: ClipboardItem, variant: PasteVariant) throws {
     pasteboard.clearContents()
     
@@ -211,15 +213,39 @@ final class PasteService {
     }
   }
   
-  // Types the text as a single keystroke carrying the characters, so it goes
-  // through neither the pasteboard nor the keyboard layout.
+  // Types the text as keystrokes carrying the characters, so it goes through
+  // neither the pasteboard nor the keyboard layout. Apps read at most 20
+  // characters of a keystroke, so longer text is split between several.
   private func sendText(_ text: String) {
+    for chunk in Self.keystrokeChunks(of: text) {
+      sendCharacters(Array(chunk.utf16))
+    }
+  }
+
+  /// Splits the text into pieces of at most 20 UTF-16 code units without
+  /// breaking a character apart, such as an emoji made of several code points.
+  static func keystrokeChunks(of text: String, limit: Int = 20) -> [String] {
+    var chunks: [String] = []
+    var current = ""
+    for character in text {
+      if !current.isEmpty, current.utf16.count + character.utf16.count > limit {
+        chunks.append(current)
+        current = ""
+      }
+      current.append(character)
+    }
+    if !current.isEmpty {
+      chunks.append(current)
+    }
+    return chunks
+  }
+
+  private func sendCharacters(_ characters: [UniChar]) {
     let source = CGEventSource(stateID: .combinedSessionState)
     source?.setLocalEventsFilterDuringSuppressionState(
       [.permitLocalMouseEvents, .permitSystemDefinedEvents],
       state: .eventSuppressionStateSuppressionInterval
     )
-    let characters = Array(text.utf16)
     let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true)
     let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false)
     keyDown?.flags = []
