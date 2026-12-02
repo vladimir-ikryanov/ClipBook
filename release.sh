@@ -228,11 +228,17 @@ xcodebuild -resolvePackageDependencies \
 GENERATE_APPCAST="$(resolve_sparkle_tool generate_appcast)"
 
 printf 'Archiving app.\n'
+# Explicit module builds cache the system modules per compiler command line,
+# which includes the width of the terminal (-fmessage-length). After the
+# terminal is resized, the cache holds two variants of a module and the
+# dependency scanner fails with "unexpected variant during dependency scanning".
 ARCHIVE_BUILD_SETTINGS=(
   ARCHS="$APP_ARCHS"
   ONLY_ACTIVE_ARCH=NO
   MARKETING_VERSION="$VERSION"
   CURRENT_PROJECT_VERSION="$BUILD"
+  SWIFT_ENABLE_EXPLICIT_MODULES=NO
+  CLANG_ENABLE_EXPLICIT_MODULES=NO
 )
 if [[ "$COMMERCIAL_BUILD" -eq 1 ]]; then
   ARCHIVE_BUILD_SETTINGS+=(
